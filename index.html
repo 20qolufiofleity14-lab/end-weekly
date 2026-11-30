@@ -63,6 +63,8 @@ h2.sec::before{content:"";width:10px;height:22px;background:var(--accent);displa
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .chip{border:2px solid var(--ink);background:transparent;color:var(--ink);font:inherit;font-weight:700;font-size:13px;padding:5px 12px;cursor:pointer}
 .chip[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.chip.unread{border-color:var(--accent);color:var(--accent)}
+.chip.unread[aria-pressed="true"]{background:var(--accent);color:#fff}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
 .tile{background:var(--card);border:1px solid var(--line);cursor:pointer;display:flex;flex-direction:column;text-align:left;padding:0;color:inherit;font:inherit;transition:transform .15s}
 .tile:hover{transform:translateY(-2px)}
@@ -209,7 +211,7 @@ function renderIssue(I){
    <h3>${esc(T.head)}</h3><p>${esc(T.lead)}</p><div class="stars">${stars(T.score)}</div><div style="font-size:12px;color:var(--muted)">${esc(T.journal)}</div></div></button>`;
   $('room').innerHTML=(I.room||[]).map(l=>`<div class="line"><span class="who${l.cat?'':(l.who==='編集長'?' chief':' plain')}" style="${l.cat?'--k:'+cat(l.cat).k:''}">${esc(l.who)}</span><p>${esc(l.say)}</p></div>`).join('');
   const used=[...new Set(A.map(a=>a.cat))];
-  $('chips').innerHTML=[['all','すべて'],...used.map(c=>[c,cat(c).n])].map(([c,n])=>`<button class="chip" data-f="${c}" aria-pressed="${c===filt}">${n}</button>`).join('');
+  $('chips').innerHTML=[['all','すべて'],['unread','未読'],...used.map(c=>[c,cat(c).n])].map(([c,n])=>`<button class="chip${c==='unread'?' unread':''}" data-f="${c}" aria-pressed="${c===filt}">${n}</button>`).join('');
   renderGrid();
   const cl=CLASSICS.filter(c=>c.issue===I.id);
   $('classics-band').innerHTML=cl.length?`<h2 class="sec">今週の必読クラシック</h2><div class="cgrid">${cl.map(ccard).join('')}</div>`:'';
@@ -220,7 +222,7 @@ function updFab(){const f=$('fab');if(!f||!ISSUES.length)return;const tot=ISSUES
  f.hidden=!tot||$('sheet').classList.contains('open');$('fabn').textContent=tot;}
 function goUnread(){
  if(!$('v-issue').hidden&&cur&&unreadIn(cur).length){const a=unreadIn(cur)[0];
-  if(filt!=='all'&&a.cat!==filt){filt='all';document.querySelectorAll('#chips .chip').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f==='all'));renderGrid();}
+  if(filt!=='all'&&filt!=='unread'&&a.cat!==filt){filt='all';document.querySelectorAll('#chips .chip').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f==='all'));renderGrid();}
   const el=document.querySelector(`.top[data-id="${a.id}"],.tile[data-id="${a.id}"]`);if(!el)return;
   el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});
   el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');return;}
@@ -228,12 +230,14 @@ function goUnread(){
  location.hash=I===ISSUES[0]?'':'issue-'+I.id;if(I===ISSUES[0]&&!location.hash)route();
  setTimeout(goUnread,350);}
 function renderGrid(){
-  const T=cur.top;const list=cur.articles.filter(a=>a.id!==T&&(filt==='all'||a.cat===filt));const rs=readSet();const rd=a=>rs.has(cur.id+':'+a.id);const nr=cur.articles.filter(rd).length,N=cur.articles.length;
+  const T=cur.top;const rs=readSet();const rd=a=>rs.has(cur.id+':'+a.id);const nr=cur.articles.filter(rd).length,N=cur.articles.length;
+  const list=filt==='unread'?unreadIn(cur):cur.articles.filter(a=>a.id!==T&&(filt==='all'||a.cat===filt));
+  const uc=document.querySelector('#chips .chip[data-f="unread"]');if(uc)uc.textContent='未読 '+(N-nr);
   $('prog').className='prog'+(nr===N?' done':'');$('prog').innerHTML=`<span>${nr===N?'今号はぜんぶ読んだ！':'今号 '+nr+' / '+N+' 本 読んだ'}</span><span class="bar"><i style="width:${Math.round(nr/N*100)}%"></i></span>`;
   const T0=$('top').querySelector('.top');if(T0&&rd({id:T0.dataset.id})&&!T0.classList.contains('read')){T0.classList.add('read');T0.querySelector('.art').insertAdjacentHTML('beforeend',rmark(true));}
   $('grid').innerHTML=list.map((a,i)=>{const k=cat(a.cat).k;const r=rd(a);return `<button class="tile${r?' read':''}" data-id="${a.id}" style="--k:${k}">
    <div class="art">${motif(a.cat,i+3)}<span class="cat">${cat(a.cat).n}</span>${rmark(r)}</div>
-   <div class="body"><div class="badges">${badges(a,k)}</div><h4>${esc(a.head)}</h4><div class="stars">${stars(a.score)}</div><div class="meta">${esc(a.journal)}</div></div></button>`}).join('')||'<p>この分野は今号の掲載なし。</p>';
+   <div class="body"><div class="badges">${badges(a,k)}</div><h4>${esc(a.head)}</h4><div class="stars">${stars(a.score)}</div><div class="meta">${esc(a.journal)}</div></div></button>`}).join('')||(filt==='unread'?'<p>今号の未読はありません。ぜんぶ読みました！</p>':'<p>この分野は今号の掲載なし。</p>');
 }
 function ccard(c){const k=cat(c.cat).k;return `<article class="ccard" style="--k:${k}"><div class="badges"><span class="badge" style="--k:${k}">${cat(c.cat).n}</span><span class="badge ghost">${esc(c.journal)} ${esc(c.year)}</span></div>
  <h4>${esc(c.head)}</h4><p class="en">${esc(c.title)}</p><p><b>なぜ必読：</b>${esc(c.why)}</p><p><b>結論：</b>${esc(c.point)}</p><p><b>今の診療とのつながり：</b>${esc(c.now)}</p>
