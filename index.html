@@ -135,6 +135,12 @@ h2.sec::before{content:"";width:10px;height:22px;background:var(--accent);displa
 .hit{display:grid;gap:4px;text-align:left;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--k);padding:10px 14px;cursor:pointer;color:inherit;font:inherit;width:100%}
 .hit b{font-size:15px}.hit small{font-size:12px;color:var(--muted)}
 .hit.read{opacity:.62}
+.hint{font-size:13px;color:var(--muted);margin:-6px 0 12px}
+.favbtn{justify-self:start;display:inline-flex;align-items:center;gap:6px;border:2px solid var(--accent);background:var(--card);color:var(--accent);font:inherit;font-size:14px;font-weight:900;padding:6px 12px;cursor:pointer}
+.favbtn[aria-pressed="true"]{background:var(--accent);color:#fff}
+.favmark{position:absolute;right:10px;bottom:10px;font-size:15px;font-weight:900;color:#fff;background:var(--accent);padding:2px 7px}
+.hit .fv{color:var(--accent)}
+.empty{background:var(--card);border:1px dashed var(--line);padding:16px;font-size:14px;color:var(--muted)}
 .fab{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:9;display:flex;align-items:center;gap:8px;border:0;background:var(--accent);color:#fff;font:inherit;font-weight:900;font-size:14px;padding:11px 16px 11px 13px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer}
 .fab[hidden]{display:none}
 .fab svg{width:20px;height:20px}
@@ -150,7 +156,7 @@ h2.sec::before{content:"";width:10px;height:22px;background:var(--accent);displa
 <body>
 <header class="mast"><div class="wrap">
   <div style="flex:1 1 100%"><div class="logo"><small>AI編集部がお届けする内分泌の最新知見</small>週刊ENDO通信</div>
-  <nav class="nav" aria-label="サイト内"><a href="https://20qolufiofleity14-lab.github.io/Academylab/" id="nav-home" class="home">← アカデミー</a><a href="#" id="nav-latest">最新号</a><a href="#archive" id="nav-archive">バックナンバー</a><a href="#classics" id="nav-classics">必読論文</a></nav></div>
+  <nav class="nav" aria-label="サイト内"><a href="https://20qolufiofleity14-lab.github.io/Academylab/" id="nav-home" class="home">← アカデミー</a><a href="#" id="nav-latest">最新号</a><a href="#search" id="nav-search">さがす</a><a href="#favs" id="nav-favs">お気に入り</a><a href="#archive" id="nav-archive">バックナンバー</a><a href="#classics" id="nav-classics">必読論文</a></nav></div>
   <div class="issue" id="issue"></div>
 </div></header>
 <div class="ticker" aria-hidden="true"><span id="ticker"></span></div>
@@ -167,11 +173,18 @@ h2.sec::before{content:"";width:10px;height:22px;background:var(--accent);displa
   <p class="foot" id="foot"></p>
  </section>
  <section class="view" id="v-archive" hidden>
-  <h2 class="sec">記事をさがす</h2>
-  <div class="search"><input id="q" type="search" placeholder="例：GLP-1、CAH、XLH、MRI" aria-label="全号の記事をキーワードでさがす" autocomplete="off"></div>
-  <div class="list" id="hits"></div>
   <h2 class="sec">バックナンバー</h2>
   <div class="list" id="archive"></div>
+ </section>
+ <section class="view" id="v-search" hidden>
+  <h2 class="sec">記事をさがす</h2>
+  <div class="search"><input id="q" type="search" placeholder="例：GLP-1、CAH、XLH、MRI" aria-label="全号の記事と必読論文をキーワードでさがす" autocomplete="off"></div>
+  <p class="hint" id="qhint">全部の号の記事と必読論文から探します。スペースで区切ると「どれも含む」で絞り込めます。</p>
+  <div class="list" id="hits"></div>
+ </section>
+ <section class="view" id="v-favs" hidden>
+  <h2 class="sec">お気に入り</h2>
+  <div class="list" id="favlist"></div>
  </section>
  <section class="view" id="v-classics" hidden>
   <h2 class="sec">必読ライブラリ（雑誌別）</h2>
@@ -204,6 +217,10 @@ const badges=(a,k)=>(a.tags||[]).map(t=>`<span class="badge" style="--k:${k}">${
 function readSet(){try{const o=JSON.parse(localStorage.getItem('endo_news_v1')||'{}');const s=new Set();for(const k in (o.log||{}))(o.log[k]||[]).forEach(x=>s.add(x));return s;}catch(e){return new Set();}}
 const isRead=(I,id)=>readSet().has(I.id+':'+id);
 const rmark=r=>r?'<span class="readmark">既読 ✓</span>':'';
+function favList(){try{return (JSON.parse(localStorage.getItem('endo_news_v1')||'{}').fav)||[];}catch(e){return [];}}
+const isFav=k=>favList().includes(k);
+function toggleFav(k){try{const K='endo_news_v1';const o=JSON.parse(localStorage.getItem(K)||'{}');const f=o.fav=o.fav||[];const i=f.indexOf(k);if(i>=0)f.splice(i,1);else f.unshift(k);localStorage.setItem(K,JSON.stringify(o));return i<0;}catch(e){return false;}}
+const fmark=f=>f?'<span class="favmark" aria-label="お気に入り">♥</span>':'';
 let ISSUES=[],CLASSICS=[],cur=null,filt='all',cfilt='all';
 function renderIssue(I){
   cur=I;const A=I.articles;
@@ -211,7 +228,7 @@ function renderIssue(I){
   $('ticker').textContent=(A.map(a=>'■ '+a.head).join('　　')+'　　').repeat(2);
   const T=A.find(a=>a.id===I.top)||A[0];const k=cat(T.cat).k;
   const tr=isRead(I,T.id);$('top').innerHTML=`<button class="top${tr?' read':''}" data-id="${T.id}" style="--k:${k}">
-   <div class="art">${motif(T.cat,7)}<span class="cat">${cat(T.cat).n}</span>${rmark(tr)}</div>
+   <div class="art">${motif(T.cat,7)}<span class="cat">${cat(T.cat).n}</span>${rmark(tr)}${fmark(isFav(I.id+':'+T.id))}</div>
    <div class="txt"><div class="badges"><span class="badge hot">今週のトップ</span>${badges(T,k)}</div>
    <h3>${esc(T.head)}</h3><p>${esc(T.lead)}</p><div class="stars">${stars(T.score)}</div><div style="font-size:12px;color:var(--muted)">${esc(T.journal)}</div></div></button>`;
   $('room').innerHTML=(I.room||[]).map(l=>`<div class="line"><span class="who${l.cat?'':(l.who==='編集長'?' chief':' plain')}" style="${l.cat?'--k:'+cat(l.cat).k:''}">${esc(l.who)}</span><p>${esc(l.say)}</p></div>`).join('');
@@ -226,7 +243,8 @@ function unreadIn(I){const rs=readSet();const T=I.articles.find(a=>a.id===I.top)
 function updFab(){const f=$('fab');if(!f||!ISSUES.length)return;const tot=ISSUES.reduce((n,I)=>n+unreadIn(I).length,0);
  f.hidden=!tot||$('sheet').classList.contains('open');$('fabn').textContent=tot;
  const pn=ISSUES.slice(1).reduce((n,I)=>n+unreadIn(I).length,0),na=$('nav-archive');let b=na.querySelector('.nb');
- if(pn){if(!b){b=document.createElement('span');b.className='nb';na.appendChild(b);}b.textContent=pn;na.title='過去の号の未読 '+pn+'本';}else{if(b)b.remove();na.removeAttribute('title');}}
+ if(pn){if(!b){b=document.createElement('span');b.className='nb';na.appendChild(b);}b.textContent=pn;na.title='過去の号の未読 '+pn+'本';}else{if(b)b.remove();na.removeAttribute('title');}
+ const fn=favList().filter(k=>artOf(k)).length,nf=$('nav-favs');let c=nf.querySelector('.nb');if(fn){if(!c){c=document.createElement('span');c.className='nb';nf.appendChild(c);}c.textContent=fn;}else if(c)c.remove();}
 function goUnread(){
  if(!$('v-issue').hidden&&cur&&unreadIn(cur).length){const a=unreadIn(cur)[0];
   if(filt!=='all'&&filt!=='unread'&&a.cat!==filt){filt='all';document.querySelectorAll('#chips .chip').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f==='all'));renderGrid();}
@@ -243,7 +261,7 @@ function renderGrid(){
   $('prog').className='prog'+(nr===N?' done':'');$('prog').innerHTML=`<span>${nr===N?'今号はぜんぶ読んだ！':'今号 '+nr+' / '+N+' 本 読んだ'}</span><span class="bar"><i style="width:${Math.round(nr/N*100)}%"></i></span>`;
   const T0=$('top').querySelector('.top');if(T0&&rd({id:T0.dataset.id})&&!T0.classList.contains('read')){T0.classList.add('read');T0.querySelector('.art').insertAdjacentHTML('beforeend',rmark(true));}
   $('grid').innerHTML=list.map((a,i)=>{const k=cat(a.cat).k;const r=rd(a);return `<button class="tile${r?' read':''}" data-id="${a.id}" style="--k:${k}">
-   <div class="art">${motif(a.cat,i+3)}<span class="cat">${cat(a.cat).n}</span>${rmark(r)}</div>
+   <div class="art">${motif(a.cat,i+3)}<span class="cat">${cat(a.cat).n}</span>${rmark(r)}${fmark(isFav(cur.id+':'+a.id))}</div>
    <div class="body"><div class="badges">${badges(a,k)}</div><h4>${esc(a.head)}</h4><div class="stars">${stars(a.score)}</div><div class="meta">${esc(a.journal)}</div></div></button>`}).join('')||(filt==='unread'?'<p>今号の未読はありません。ぜんぶ読みました！</p>':'<p>この分野は今号の掲載なし。</p>');
 }
 function ccard(c){const k=cat(c.cat).k;return `<article class="ccard" style="--k:${k}"><div class="badges"><span class="badge" style="--k:${k}">${cat(c.cat).n}</span><span class="badge ghost">${esc(c.journal)} ${esc(c.year)}</span></div>
@@ -256,15 +274,22 @@ function renderLibrary(){
   $('library').innerHTML=Object.keys(by).sort().map(j=>`<div class="jgroup"><h3>${esc(j)}（${by[j].length}）</h3><div class="cgrid">${by[j].map(ccard).join('')}</div></div>`).join('')||'<p>まだ登録がありません。毎号2本ずつ増えていきます。</p>';
 }
 function norm(s){return String(s||'').normalize('NFKC').toLowerCase();}
-function doSearch(){const q=norm($('q').value).trim();if(!q){$('hits').innerHTML='';return;}
+function artOf(k){const i=k.indexOf(':');const I=ISSUES.find(x=>x.id===k.slice(0,i));const a=I&&I.articles.find(x=>x.id===k.slice(i+1));return a?[I,a]:null;}
+function hitHTML([I,a],rs){const k=I.id+':'+a.id,r=rs.has(k);return `<button class="hit${r?' read':''}" data-iss="${I.id}" data-id="${a.id}" style="--k:${cat(a.cat).k}"><small>${isFav(k)?'<span class="fv">♥ </span>':''}${esc(I.issue)}・${cat(a.cat).n}・${esc(a.journal)}${r?'・既読':''}</small><b>${esc(a.head)}</b><small>${esc(a.oneline||a.lead)}</small></button>`;}
+function doSearch(){const q=norm($('q').value).trim();$('qhint').hidden=!!q;if(!q){$('hits').innerHTML='';return;}
  const ws=q.split(/\s+/);const rs=readSet();const out=[];
- ISSUES.forEach(I=>I.articles.forEach(a=>{const txt=norm([a.head,a.lead,a.title,a.oneline,a.journal,(a.tags||[]).join(' '),cat(a.cat).n,(a.points||[]).map(p=>p[1]).join(' '),a.result,a.clinic].join(' '));
+ ISSUES.forEach(I=>I.articles.forEach(a=>{const txt=norm([a.head,a.lead,a.title,a.oneline,a.journal,(a.tags||[]).join(' '),cat(a.cat).n,(a.points||[]).map(p=>p[1]).join(' '),a.design,a.result,a.clinic,a.limit,a.pmid].join(' '));
   if(ws.every(w=>txt.includes(w)))out.push([I,a]);}));
- $('hits').innerHTML=out.length?`<p style="margin:0;font-size:13px;color:var(--muted)">${out.length}件</p>`+out.map(([I,a])=>`<button class="hit${rs.has(I.id+':'+a.id)?' read':''}" data-iss="${I.id}" data-id="${a.id}" style="--k:${cat(a.cat).k}"><small>${esc(I.issue)}・${cat(a.cat).n}・${esc(a.journal)}${rs.has(I.id+':'+a.id)?'・既読':''}</small><b>${esc(a.head)}</b><small>${esc(a.oneline||a.lead)}</small></button>`).join(''):'<p>見つかりませんでした。別の言葉（英語名や略語）でも試してみてね。</p>';}
+ const cl=CLASSICS.filter(c=>{const t=norm([c.head,c.title,c.journal,c.year,cat(c.cat).n,c.why,c.point,c.now,c.pmid].join(' '));return ws.every(w=>t.includes(w));});
+ $('hits').innerHTML=(out.length||cl.length)?`<p style="margin:0;font-size:13px;color:var(--muted)">記事 ${out.length}件${cl.length?'・必読論文 '+cl.length+'件':''}</p>`+out.map(x=>hitHTML(x,rs)).join('')+(cl.length?`<h2 class="sec">必読論文</h2><div class="cgrid">${cl.map(ccard).join('')}</div>`:''):'<p>見つかりませんでした。別の言葉（英語名や略語）でも試してみてね。</p>';}
+function renderFavs(){const rs=readSet();const L=favList().map(artOf).filter(Boolean);
+ $('favlist').innerHTML=L.length?`<p style="margin:0;font-size:13px;color:var(--muted)">${L.length}本（新しく追加した順）</p>`+L.map(x=>hitHTML(x,rs)).join(''):'<p class="empty">まだお気に入りはありません。記事を開いて「♡ お気に入りに追加」を押すと、ここにまとまります。</p>';}
 function route(){setTimeout(updFab,0);
   const h=location.hash.slice(1);
-  ['issue','archive','classics'].forEach(v=>$('v-'+v).hidden=true);
-  ['latest','archive','classics'].forEach(v=>$('nav-'+v).removeAttribute('aria-current'));
+  ['issue','archive','classics','search','favs'].forEach(v=>$('v-'+v).hidden=true);
+  ['latest','archive','classics','search','favs'].forEach(v=>$('nav-'+v).removeAttribute('aria-current'));
+  if(h==='search'){$('v-search').hidden=false;$('nav-search').setAttribute('aria-current','page');doSearch();if(!$('q').value)setTimeout(()=>{try{$('q').focus({preventScroll:true});}catch(e){}},50);return;}
+  if(h==='favs'){$('v-favs').hidden=false;$('nav-favs').setAttribute('aria-current','page');renderFavs();return;}
   if(h==='archive'){$('v-archive').hidden=false;$('nav-archive').setAttribute('aria-current','page');
     $('archive').innerHTML=ISSUES.map(I=>`<a class="row" href="#issue-${I.id}"><b>${esc(I.issue)}</b><span>${esc(I.date)}・${I.articles.length-unreadIn(I).length}/${I.articles.length}本 既読・トップ「${esc((I.articles.find(a=>a.id===I.top)||I.articles[0]).head)}」</span>${(n=>n?`<em class="ur" aria-label="未読${n}本">未読 ${n}</em>`:'<em class="ur done">読了 ✓</em>')(unreadIn(I).length)}</a>`).join('');return;}
   if(h==='classics'){$('v-classics').hidden=false;$('nav-classics').setAttribute('aria-current','page');renderLibrary();return;}
@@ -276,6 +301,7 @@ function openA(id){const a=cur.articles.find(x=>x.id===id);if(!a)return;logRead(
  $('panel').innerHTML=`<button class="close" id="cl">閉じる</button><div class="art" style="--k:${k}">${motif(a.cat,11)}<span class="cat">${cat(a.cat).n}</span></div>
  <div class="in"><div class="badges">${badges(a,k)}<span class="badge ghost">重要度 ${stars(a.score)}</span></div>
  <h3 id="sh-title">${esc(a.head)}</h3><p class="en">${esc(a.title)}</p>
+ <button class="favbtn" id="fv" aria-pressed="${isFav(cur.id+':'+a.id)}">${isFav(cur.id+':'+a.id)?'♥ お気に入り済み':'♡ お気に入りに追加'}</button>
  <p class="sub">この論文のポイント</p>
  <ol class="pts">${(a.points||[]).map(p=>`<li><b>${esc(p[0])}</b><span>${esc(p[1])}</span></li>`).join('')}</ol>
  <div class="one"><small>他の先生に一言で伝えるなら</small><p>${esc(a.oneline)}</p><button class="copy" id="cp">コピー</button></div>
@@ -290,10 +316,11 @@ function openA(id){const a=cur.articles.find(x=>x.id===id);if(!a)return;logRead(
  </dl>
  <p class="src">${esc(a.journal)}　<a href="${a.url?esc(a.url):`https://pubmed.ncbi.nlm.nih.gov/${esc(a.pmid)}/`}" target="_blank" rel="noopener">${a.pmid?`PubMedで読む（PMID ${esc(a.pmid)}）`:'出典を読む'}</a>${a.doi?` ・ <a href="https://doi.org/${esc(a.doi)}" target="_blank" rel="noopener">DOI</a>`:''}</p></div>`;
  $('sheet').classList.add('open');$('fab').hidden=true;$('panel').scrollTop=0;try{$('cl').focus({preventScroll:true});}catch(e){}requestAnimationFrame(()=>{$('panel').scrollTop=0;});$('cl').onclick=closeS;
+ $('fv').onclick=e=>{const on=toggleFav(cur.id+':'+a.id);e.currentTarget.setAttribute('aria-pressed',on);e.currentTarget.textContent=on?'♥ お気に入り済み':'♡ お気に入りに追加';};
  $('cp').onclick=async e=>{try{await navigator.clipboard.writeText(a.oneline+'（'+a.journal+(a.pmid?' PMID '+a.pmid:'')+'）');e.target.textContent='コピーしました';}catch(_){e.target.textContent='長押しで選んでコピーしてね';}};}
 /* アカデミー（同じ github.io）のランプ用：記事を開いた日を記録 */
 function logRead(id){try{const K='endo_news_v1';const o=JSON.parse(localStorage.getItem(K)||'{}');o.log=o.log||{};const d=new Date(),k=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();const L=o.log[k]=o.log[k]||[];const u=cur.id+':'+id;if(!L.includes(u))L.push(u);localStorage.setItem(K,JSON.stringify(o));}catch(e){}}
-function closeS(){setTimeout(updFab,0);const w=$('sheet').classList.contains('open');$('sheet').classList.remove('open');if(w&&cur&&!$('v-issue').hidden)renderGrid();if(w&&!$('v-archive').hidden){route();doSearch();}}
+function closeS(){setTimeout(updFab,0);const w=$('sheet').classList.contains('open');$('sheet').classList.remove('open');if(w&&cur&&!$('v-issue').hidden)renderIssue(cur);if(w&&(!$('v-archive').hidden||!$('v-search').hidden||!$('v-favs').hidden))route();}
 $('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))closeS();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeS();});
 document.body.addEventListener('click',e=>{const h=e.target.closest('.hit');if(h){cur=ISSUES.find(x=>x.id===h.dataset.iss);openA(h.dataset.id);return;}const b=e.target.closest('.top,.tile');if(b){openA(b.dataset.id);return;}

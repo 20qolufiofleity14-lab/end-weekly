@@ -5,7 +5,8 @@ AI編集部が毎週まとめる内分泌の最新知見サイト（GitHub Pages
 
 ## 構成
 - `index.html` … サイト本体。`data/` のJSONを読んで表示する。号ごとのHTMLは作らない。
-  - `#` 最新号 / `#issue-YYYY-MM-DD` 各号 / `#archive` バックナンバー / `#classics` 必読ライブラリ（雑誌別）
+  - `#` 最新号 / `#issue-YYYY-MM-DD` 各号 / `#search` さがす（全号の記事＋必読論文） / `#favs` お気に入り / `#archive` バックナンバー / `#classics` 必読ライブラリ（雑誌別）
+  - 既読・お気に入りは localStorage `endo_news_v1`（`log` と `fav`、キーは `号id:記事id`）。端末ごとに保存。
 - `data/issues.json` … 全号の配列。新しい号は配列に追加する（過去号は消さない）。
 - `data/classics.json` … 必読クラシックの全件（同じ論文は二度載せない）。
 
