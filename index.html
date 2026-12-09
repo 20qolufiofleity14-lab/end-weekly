@@ -88,7 +88,9 @@ h2.sec::before{content:"";width:10px;height:22px;background:var(--accent);displa
 .kv div{background:var(--card);border-left:4px solid var(--k);padding:10px 12px}
 .kv dt{font-size:11px;font-weight:900;letter-spacing:.08em;color:var(--muted)}
 .kv dd{margin:2px 0 0;font-size:15px}
-.close{position:sticky;top:8px;display:block;margin:8px 8px -44px auto;border:0;background:var(--ink);color:var(--paper);font:inherit;font-weight:700;padding:6px 12px;cursor:pointer;z-index:2}
+.close{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:12;display:flex;align-items:center;gap:6px;border:2px solid var(--paper);background:var(--ink);color:var(--paper);font:inherit;font-weight:900;font-size:15px;padding:11px 18px 11px 14px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer}
+.close:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.panel .in{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .src a{color:var(--accent);font-weight:700}
 .pts{display:grid;gap:8px;margin:0;padding:0;list-style:none}
 .pts li{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:start;background:var(--card);padding:10px 12px;border:1px solid var(--line)}
@@ -307,7 +309,7 @@ function route(){setTimeout(updFab,0);
   $('v-issue').hidden=false;filt='all';renderIssue(I);
 }
 function openA(id){const a=cur.articles.find(x=>x.id===id);if(!a)return;logRead(a.id);const k=cat(a.cat).k;$('panel').style.setProperty('--k',k);
- $('panel').innerHTML=`<button class="close" id="cl">閉じる</button><div class="art" style="--k:${k}">${motif(a.cat,11)}<span class="cat">${cat(a.cat).n}</span></div>
+ $('panel').innerHTML=`<button class="close" id="cl" aria-label="記事を閉じる">✕ 閉じる</button><div class="art" style="--k:${k}">${motif(a.cat,11)}<span class="cat">${cat(a.cat).n}</span></div>
  <div class="in"><div class="badges">${badges(a,k)}<span class="badge ghost">重要度 ${stars(a.score)}</span></div>
  <h3 id="sh-title">${esc(a.head)}</h3><p class="en">${esc(a.title)}</p>
  <button class="favbtn" id="fv" aria-pressed="${isFav(cur.id+':'+a.id)}">${isFav(cur.id+':'+a.id)?'♥ お気に入り済み':'♡ お気に入りに追加'}</button>
