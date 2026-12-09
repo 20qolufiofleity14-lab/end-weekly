@@ -108,6 +108,11 @@ h2.sec::before{content:"";width:10px;height:22px;background:var(--accent);displa
 .row{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);padding:12px 14px;color:inherit;text-decoration:none}
 .row b{font-family:var(--display);font-weight:400;font-size:18px;font-variant-numeric:tabular-nums}
 .row span{font-size:14px;color:var(--muted)}
+.row{grid-template-columns:auto 1fr auto}
+.row .ur{font-style:normal;font-size:13px;font-weight:900;color:#fff;background:var(--accent);padding:4px 9px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.row .ur.done{background:none;color:var(--muted);border:1px solid var(--line);font-weight:700}
+.nav a .nb{display:inline-block;margin-left:4px;min-width:18px;padding:0 5px;background:#fff;color:var(--accent);font-size:11px;font-weight:900;text-align:center;border-radius:9px;line-height:18px}
+.nav a[aria-current="page"] .nb{background:var(--accent);color:#fff}
 .jgroup h3{font-family:var(--display);font-weight:400;font-size:18px;margin:18px 0 8px}
 .ccard{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--k);padding:12px 14px;display:grid;gap:6px}
 .ccard h4{margin:0;font-size:16px;font-weight:900}
@@ -219,7 +224,9 @@ function renderIssue(I){
 }
 function unreadIn(I){const rs=readSet();const T=I.articles.find(a=>a.id===I.top)||I.articles[0];return [T,...I.articles.filter(a=>a!==T)].filter(a=>!rs.has(I.id+':'+a.id));}
 function updFab(){const f=$('fab');if(!f||!ISSUES.length)return;const tot=ISSUES.reduce((n,I)=>n+unreadIn(I).length,0);
- f.hidden=!tot||$('sheet').classList.contains('open');$('fabn').textContent=tot;}
+ f.hidden=!tot||$('sheet').classList.contains('open');$('fabn').textContent=tot;
+ const pn=ISSUES.slice(1).reduce((n,I)=>n+unreadIn(I).length,0),na=$('nav-archive');let b=na.querySelector('.nb');
+ if(pn){if(!b){b=document.createElement('span');b.className='nb';na.appendChild(b);}b.textContent=pn;na.title='過去の号の未読 '+pn+'本';}else{if(b)b.remove();na.removeAttribute('title');}}
 function goUnread(){
  if(!$('v-issue').hidden&&cur&&unreadIn(cur).length){const a=unreadIn(cur)[0];
   if(filt!=='all'&&filt!=='unread'&&a.cat!==filt){filt='all';document.querySelectorAll('#chips .chip').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f==='all'));renderGrid();}
@@ -259,7 +266,7 @@ function route(){setTimeout(updFab,0);
   ['issue','archive','classics'].forEach(v=>$('v-'+v).hidden=true);
   ['latest','archive','classics'].forEach(v=>$('nav-'+v).removeAttribute('aria-current'));
   if(h==='archive'){$('v-archive').hidden=false;$('nav-archive').setAttribute('aria-current','page');
-    $('archive').innerHTML=ISSUES.map(I=>`<a class="row" href="#issue-${I.id}"><b>${esc(I.issue)}</b><span>${esc(I.date)}・${I.articles.filter(a=>readSet().has(I.id+':'+a.id)).length}/${I.articles.length}本 既読・トップ「${esc((I.articles.find(a=>a.id===I.top)||I.articles[0]).head)}」</span></a>`).join('');return;}
+    $('archive').innerHTML=ISSUES.map(I=>`<a class="row" href="#issue-${I.id}"><b>${esc(I.issue)}</b><span>${esc(I.date)}・${I.articles.length-unreadIn(I).length}/${I.articles.length}本 既読・トップ「${esc((I.articles.find(a=>a.id===I.top)||I.articles[0]).head)}」</span>${(n=>n?`<em class="ur" aria-label="未読${n}本">未読 ${n}</em>`:'<em class="ur done">読了 ✓</em>')(unreadIn(I).length)}</a>`).join('');return;}
   if(h==='classics'){$('v-classics').hidden=false;$('nav-classics').setAttribute('aria-current','page');renderLibrary();return;}
   const id=h.startsWith('issue-')?h.slice(6):null;const I=ISSUES.find(x=>x.id===id)||ISSUES[0];
   if(I===ISSUES[0])$('nav-latest').setAttribute('aria-current','page');
