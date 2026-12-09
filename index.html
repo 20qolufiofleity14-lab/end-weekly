@@ -114,7 +114,7 @@ h2.sec::before{content:"";width:10px;height:22px;background:var(--accent);displa
 .nav a .nb{display:inline-block;margin-left:4px;min-width:18px;padding:0 5px;background:#fff;color:var(--accent);font-size:11px;font-weight:900;text-align:center;border-radius:9px;line-height:18px}
 .nav a[aria-current="page"] .nb{background:var(--accent);color:#fff}
 .jgroup h3{font-family:var(--display);font-weight:400;font-size:18px;margin:18px 0 8px}
-.ccard{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--k);padding:12px 14px;display:grid;gap:6px}
+.ccard{position:relative;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--k);padding:12px 14px;display:grid;gap:6px}
 .ccard h4{margin:0;font-size:16px;font-weight:900}
 .ccard p{margin:0;font-size:14px}
 .ccard .en{font-size:12px;color:var(--muted)}
@@ -135,10 +135,18 @@ h2.sec::before{content:"";width:10px;height:22px;background:var(--accent);displa
 .hit{display:grid;gap:4px;text-align:left;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--k);padding:10px 14px;cursor:pointer;color:inherit;font:inherit;width:100%}
 .hit b{font-size:15px}.hit small{font-size:12px;color:var(--muted)}
 .hit.read{opacity:.62}
+.cfav{position:absolute;right:10px;top:10px;padding:3px 10px;font-size:16px;line-height:1.2}
+.ccard .badges{padding-right:48px}
 .hint{font-size:13px;color:var(--muted);margin:-6px 0 12px}
 .favbtn{justify-self:start;display:inline-flex;align-items:center;gap:6px;border:2px solid var(--accent);background:var(--card);color:var(--accent);font:inherit;font-size:14px;font-weight:900;padding:6px 12px;cursor:pointer}
 .favbtn[aria-pressed="true"]{background:var(--accent);color:#fff}
-.favmark{position:absolute;right:10px;bottom:10px;font-size:15px;font-weight:900;color:#fff;background:var(--accent);padding:2px 7px}
+.favmark{position:absolute;right:8px;bottom:8px;font-size:20px;line-height:1;font-weight:900;color:#fff;background:rgba(0,0,0,.45);padding:7px 9px;cursor:pointer;z-index:1}
+.favmark.on{background:var(--accent)}
+.favmark:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.tile.read .favmark.on,.top.read .favmark.on{filter:none}
+.hit{position:relative;padding-right:52px}
+.hit .favmark{top:8px;bottom:auto;font-size:18px;padding:5px 8px;background:none;color:var(--accent);border:2px solid var(--accent)}
+.hit .favmark.on{background:var(--accent);color:#fff}
 .hit .fv{color:var(--accent)}
 .empty{background:var(--card);border:1px dashed var(--line);padding:16px;font-size:14px;color:var(--muted)}
 .fab{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:9;display:flex;align-items:center;gap:8px;border:0;background:var(--accent);color:#fff;font:inherit;font-weight:900;font-size:14px;padding:11px 16px 11px 13px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer}
@@ -220,7 +228,7 @@ const rmark=r=>r?'<span class="readmark">既読 ✓</span>':'';
 function favList(){try{return (JSON.parse(localStorage.getItem('endo_news_v1')||'{}').fav)||[];}catch(e){return [];}}
 const isFav=k=>favList().includes(k);
 function toggleFav(k){try{const K='endo_news_v1';const o=JSON.parse(localStorage.getItem(K)||'{}');const f=o.fav=o.fav||[];const i=f.indexOf(k);if(i>=0)f.splice(i,1);else f.unshift(k);localStorage.setItem(K,JSON.stringify(o));return i<0;}catch(e){return false;}}
-const fmark=f=>f?'<span class="favmark" aria-label="お気に入り">♥</span>':'';
+const fmark=(f,k)=>`<span class="favmark${f?' on':''}" role="button" tabindex="0" data-fk="${k}" aria-pressed="${f}" aria-label="${f?'お気に入りから外す':'お気に入りに追加'}">${f?'♥':'♡'}</span>`;
 let ISSUES=[],CLASSICS=[],cur=null,filt='all',cfilt='all';
 function renderIssue(I){
   cur=I;const A=I.articles;
@@ -228,7 +236,7 @@ function renderIssue(I){
   $('ticker').textContent=(A.map(a=>'■ '+a.head).join('　　')+'　　').repeat(2);
   const T=A.find(a=>a.id===I.top)||A[0];const k=cat(T.cat).k;
   const tr=isRead(I,T.id);$('top').innerHTML=`<button class="top${tr?' read':''}" data-id="${T.id}" style="--k:${k}">
-   <div class="art">${motif(T.cat,7)}<span class="cat">${cat(T.cat).n}</span>${rmark(tr)}${fmark(isFav(I.id+':'+T.id))}</div>
+   <div class="art">${motif(T.cat,7)}<span class="cat">${cat(T.cat).n}</span>${rmark(tr)}${fmark(isFav(I.id+':'+T.id),I.id+':'+T.id)}</div>
    <div class="txt"><div class="badges"><span class="badge hot">今週のトップ</span>${badges(T,k)}</div>
    <h3>${esc(T.head)}</h3><p>${esc(T.lead)}</p><div class="stars">${stars(T.score)}</div><div style="font-size:12px;color:var(--muted)">${esc(T.journal)}</div></div></button>`;
   $('room').innerHTML=(I.room||[]).map(l=>`<div class="line"><span class="who${l.cat?'':(l.who==='編集長'?' chief':' plain')}" style="${l.cat?'--k:'+cat(l.cat).k:''}">${esc(l.who)}</span><p>${esc(l.say)}</p></div>`).join('');
@@ -244,7 +252,7 @@ function updFab(){const f=$('fab');if(!f||!ISSUES.length)return;const tot=ISSUES
  f.hidden=!tot||$('sheet').classList.contains('open');$('fabn').textContent=tot;
  const pn=ISSUES.slice(1).reduce((n,I)=>n+unreadIn(I).length,0),na=$('nav-archive');let b=na.querySelector('.nb');
  if(pn){if(!b){b=document.createElement('span');b.className='nb';na.appendChild(b);}b.textContent=pn;na.title='過去の号の未読 '+pn+'本';}else{if(b)b.remove();na.removeAttribute('title');}
- const fn=favList().filter(k=>artOf(k)).length,nf=$('nav-favs');let c=nf.querySelector('.nb');if(fn){if(!c){c=document.createElement('span');c.className='nb';nf.appendChild(c);}c.textContent=fn;}else if(c)c.remove();}
+ const fn=favList().filter(k=>artOf(k)||clOf(k)).length,nf=$('nav-favs');let c=nf.querySelector('.nb');if(fn){if(!c){c=document.createElement('span');c.className='nb';nf.appendChild(c);}c.textContent=fn;}else if(c)c.remove();}
 function goUnread(){
  if(!$('v-issue').hidden&&cur&&unreadIn(cur).length){const a=unreadIn(cur)[0];
   if(filt!=='all'&&filt!=='unread'&&a.cat!==filt){filt='all';document.querySelectorAll('#chips .chip').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f==='all'));renderGrid();}
@@ -261,10 +269,10 @@ function renderGrid(){
   $('prog').className='prog'+(nr===N?' done':'');$('prog').innerHTML=`<span>${nr===N?'今号はぜんぶ読んだ！':'今号 '+nr+' / '+N+' 本 読んだ'}</span><span class="bar"><i style="width:${Math.round(nr/N*100)}%"></i></span>`;
   const T0=$('top').querySelector('.top');if(T0&&rd({id:T0.dataset.id})&&!T0.classList.contains('read')){T0.classList.add('read');T0.querySelector('.art').insertAdjacentHTML('beforeend',rmark(true));}
   $('grid').innerHTML=list.map((a,i)=>{const k=cat(a.cat).k;const r=rd(a);return `<button class="tile${r?' read':''}" data-id="${a.id}" style="--k:${k}">
-   <div class="art">${motif(a.cat,i+3)}<span class="cat">${cat(a.cat).n}</span>${rmark(r)}${fmark(isFav(cur.id+':'+a.id))}</div>
+   <div class="art">${motif(a.cat,i+3)}<span class="cat">${cat(a.cat).n}</span>${rmark(r)}${fmark(isFav(cur.id+':'+a.id),cur.id+':'+a.id)}</div>
    <div class="body"><div class="badges">${badges(a,k)}</div><h4>${esc(a.head)}</h4><div class="stars">${stars(a.score)}</div><div class="meta">${esc(a.journal)}</div></div></button>`}).join('')||(filt==='unread'?'<p>今号の未読はありません。ぜんぶ読みました！</p>':'<p>この分野は今号の掲載なし。</p>');
 }
-function ccard(c){const k=cat(c.cat).k;return `<article class="ccard" style="--k:${k}"><div class="badges"><span class="badge" style="--k:${k}">${cat(c.cat).n}</span><span class="badge ghost">${esc(c.journal)} ${esc(c.year)}</span></div>
+function ccard(c){const k=cat(c.cat).k,fk='c:'+c.pmid,f=isFav(fk);return `<article class="ccard" style="--k:${k}"><button class="favbtn cfav" data-fk="${esc(fk)}" aria-pressed="${f}" aria-label="${f?'お気に入りから外す':'お気に入りに追加'}">${f?'♥':'♡'}</button><div class="badges"><span class="badge" style="--k:${k}">${cat(c.cat).n}</span><span class="badge ghost">${esc(c.journal)} ${esc(c.year)}</span></div>
  <h4>${esc(c.head)}</h4><p class="en">${esc(c.title)}</p><p><b>なぜ必読：</b>${esc(c.why)}</p><p><b>結論：</b>${esc(c.point)}</p><p><b>今の診療とのつながり：</b>${esc(c.now)}</p>
  <p><a href="https://pubmed.ncbi.nlm.nih.gov/${esc(c.pmid)}/" target="_blank" rel="noopener">PubMed</a>${c.doi?` ・ <a href="https://doi.org/${esc(c.doi)}" target="_blank" rel="noopener">DOI</a>`:''}${c.pmc?` ・ <a href="https://pmc.ncbi.nlm.nih.gov/articles/${esc(c.pmc)}/" target="_blank" rel="noopener">無料全文</a>`:''}</p></article>`}
 function renderLibrary(){
@@ -274,16 +282,17 @@ function renderLibrary(){
   $('library').innerHTML=Object.keys(by).sort().map(j=>`<div class="jgroup"><h3>${esc(j)}（${by[j].length}）</h3><div class="cgrid">${by[j].map(ccard).join('')}</div></div>`).join('')||'<p>まだ登録がありません。毎号2本ずつ増えていきます。</p>';
 }
 function norm(s){return String(s||'').normalize('NFKC').toLowerCase();}
-function artOf(k){const i=k.indexOf(':');const I=ISSUES.find(x=>x.id===k.slice(0,i));const a=I&&I.articles.find(x=>x.id===k.slice(i+1));return a?[I,a]:null;}
-function hitHTML([I,a],rs){const k=I.id+':'+a.id,r=rs.has(k);return `<button class="hit${r?' read':''}" data-iss="${I.id}" data-id="${a.id}" style="--k:${cat(a.cat).k}"><small>${isFav(k)?'<span class="fv">♥ </span>':''}${esc(I.issue)}・${cat(a.cat).n}・${esc(a.journal)}${r?'・既読':''}</small><b>${esc(a.head)}</b><small>${esc(a.oneline||a.lead)}</small></button>`;}
+function clOf(k){return k.startsWith('c:')&&CLASSICS.find(c=>'c:'+c.pmid===k);}
+function artOf(k){if(k.startsWith('c:'))return null;const i=k.indexOf(':');const I=ISSUES.find(x=>x.id===k.slice(0,i));const a=I&&I.articles.find(x=>x.id===k.slice(i+1));return a?[I,a]:null;}
+function hitHTML([I,a],rs){const k=I.id+':'+a.id,r=rs.has(k);return `<button class="hit${r?' read':''}" data-iss="${I.id}" data-id="${a.id}" style="--k:${cat(a.cat).k}">${fmark(isFav(k),k)}<small>${esc(I.issue)}・${cat(a.cat).n}・${esc(a.journal)}${r?'・既読':''}</small><b>${esc(a.head)}</b><small>${esc(a.oneline||a.lead)}</small></button>`;}
 function doSearch(){const q=norm($('q').value).trim();$('qhint').hidden=!!q;if(!q){$('hits').innerHTML='';return;}
  const ws=q.split(/\s+/);const rs=readSet();const out=[];
  ISSUES.forEach(I=>I.articles.forEach(a=>{const txt=norm([a.head,a.lead,a.title,a.oneline,a.journal,(a.tags||[]).join(' '),cat(a.cat).n,(a.points||[]).map(p=>p[1]).join(' '),a.design,a.result,a.clinic,a.limit,a.pmid].join(' '));
   if(ws.every(w=>txt.includes(w)))out.push([I,a]);}));
  const cl=CLASSICS.filter(c=>{const t=norm([c.head,c.title,c.journal,c.year,cat(c.cat).n,c.why,c.point,c.now,c.pmid].join(' '));return ws.every(w=>t.includes(w));});
  $('hits').innerHTML=(out.length||cl.length)?`<p style="margin:0;font-size:13px;color:var(--muted)">記事 ${out.length}件${cl.length?'・必読論文 '+cl.length+'件':''}</p>`+out.map(x=>hitHTML(x,rs)).join('')+(cl.length?`<h2 class="sec">必読論文</h2><div class="cgrid">${cl.map(ccard).join('')}</div>`:''):'<p>見つかりませんでした。別の言葉（英語名や略語）でも試してみてね。</p>';}
-function renderFavs(){const rs=readSet();const L=favList().map(artOf).filter(Boolean);
- $('favlist').innerHTML=L.length?`<p style="margin:0;font-size:13px;color:var(--muted)">${L.length}本（新しく追加した順）</p>`+L.map(x=>hitHTML(x,rs)).join(''):'<p class="empty">まだお気に入りはありません。記事を開いて「♡ お気に入りに追加」を押すと、ここにまとまります。</p>';}
+function renderFavs(){const rs=readSet();const F=favList();const L=F.map(artOf).filter(Boolean);const C=F.map(clOf).filter(Boolean);
+ $('favlist').innerHTML=(L.length||C.length)?`<p style="margin:0;font-size:13px;color:var(--muted)">記事 ${L.length}本・必読論文 ${C.length}本（新しく追加した順）</p>`+L.map(x=>hitHTML(x,rs)).join('')+(C.length?`<h2 class="sec">必読論文</h2><div class="cgrid">${C.map(ccard).join('')}</div>`:''):'<p class="empty">まだお気に入りはありません。記事を開いて「♡ お気に入りに追加」、必読論文はカード右上の♡を押すと、ここにまとまります。</p>';}
 function route(){setTimeout(updFab,0);
   const h=location.hash.slice(1);
   ['issue','archive','classics','search','favs'].forEach(v=>$('v-'+v).hidden=true);
@@ -323,7 +332,10 @@ function logRead(id){try{const K='endo_news_v1';const o=JSON.parse(localStorage.
 function closeS(){setTimeout(updFab,0);const w=$('sheet').classList.contains('open');$('sheet').classList.remove('open');if(w&&cur&&!$('v-issue').hidden)renderIssue(cur);if(w&&(!$('v-archive').hidden||!$('v-search').hidden||!$('v-favs').hidden))route();}
 $('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))closeS();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeS();});
-document.body.addEventListener('click',e=>{const h=e.target.closest('.hit');if(h){cur=ISSUES.find(x=>x.id===h.dataset.iss);openA(h.dataset.id);return;}const b=e.target.closest('.top,.tile');if(b){openA(b.dataset.id);return;}
+function favTap(m){const on=toggleFav(m.dataset.fk);m.classList.toggle('on',on);m.setAttribute('aria-pressed',on);m.textContent=on?'♥':'♡';m.setAttribute('aria-label',on?'お気に入りから外す':'お気に入りに追加');updFab();if(!$('v-favs').hidden&&!on)renderFavs();}
+document.addEventListener('keydown',e=>{const m=e.target.closest&&e.target.closest('.favmark');if(m&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();favTap(m);}},true);
+document.body.addEventListener('click',e=>{const fm=e.target.closest('.favmark');if(fm){e.preventDefault();favTap(fm);return;}const cf=e.target.closest('.cfav');if(cf){const on=toggleFav(cf.dataset.fk);cf.setAttribute('aria-pressed',on);cf.textContent=on?'♥':'♡';cf.setAttribute('aria-label',on?'お気に入りから外す':'お気に入りに追加');updFab();if(!$('v-favs').hidden&&!on)renderFavs();return;}
+ const h=e.target.closest('.hit');if(h){cur=ISSUES.find(x=>x.id===h.dataset.iss);openA(h.dataset.id);return;}const b=e.target.closest('.top,.tile');if(b){openA(b.dataset.id);return;}
  const c=e.target.closest('#chips .chip');if(c){filt=c.dataset.f;document.querySelectorAll('#chips .chip').forEach(x=>x.setAttribute('aria-pressed',x===c));renderGrid();return;}
  const d=e.target.closest('#cchips .chip');if(d){cfilt=d.dataset.f;renderLibrary();}});
 $('q').addEventListener('input',doSearch);
