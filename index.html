@@ -330,16 +330,16 @@ function openA(id){const a=cur.articles.find(x=>x.id===id);if(!a)return;logRead(
  </dl>
  <p class="src">${esc(a.journal)}　<a href="${a.url?esc(a.url):`https://pubmed.ncbi.nlm.nih.gov/${esc(a.pmid)}/`}" target="_blank" rel="noopener">${a.pmid?`PubMedで読む（PMID ${esc(a.pmid)}）`:'出典を読む'}</a>${a.doi?` ・ <a href="https://doi.org/${esc(a.doi)}" target="_blank" rel="noopener">DOI</a>`:''}</p></div>`;
  $('sheet').classList.add('open');$('fab').hidden=true;$('panel').scrollTop=0;try{$('cl').focus({preventScroll:true});}catch(e){}requestAnimationFrame(()=>{$('panel').scrollTop=0;});$('cl').onclick=closeS;
- $('fv').onclick=e=>{const on=toggleFav(cur.id+':'+a.id);e.currentTarget.setAttribute('aria-pressed',on);e.currentTarget.textContent=on?'♥ お気に入り済み':'♡ お気に入りに追加';};
+ $('fv').onclick=e=>{const on=toggleFav(cur.id+':'+a.id);favPublishSoon();e.currentTarget.setAttribute('aria-pressed',on);e.currentTarget.textContent=on?'♥ お気に入り済み':'♡ お気に入りに追加';};
  $('cp').onclick=async e=>{try{await navigator.clipboard.writeText(a.oneline+'（'+a.journal+(a.pmid?' PMID '+a.pmid:'')+'）');e.target.textContent='コピーしました';}catch(_){e.target.textContent='長押しで選んでコピーしてね';}};}
 /* アカデミー（同じ github.io）のランプ用：記事を開いた日を記録 */
 function logRead(id){try{const K='endo_news_v1';const o=JSON.parse(localStorage.getItem(K)||'{}');o.log=o.log||{};const d=new Date(),k=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();const L=o.log[k]=o.log[k]||[];const u=cur.id+':'+id;if(!L.includes(u))L.push(u);localStorage.setItem(K,JSON.stringify(o));}catch(e){}}
 function closeS(){setTimeout(updFab,0);const w=$('sheet').classList.contains('open');$('sheet').classList.remove('open');if(w&&cur&&!$('v-issue').hidden)renderIssue(cur);if(w&&(!$('v-archive').hidden||!$('v-search').hidden||!$('v-favs').hidden))route();}
 $('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))closeS();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeS();});
-function favTap(m){const on=toggleFav(m.dataset.fk);m.classList.toggle('on',on);m.setAttribute('aria-pressed',on);m.textContent=on?'♥':'♡';m.setAttribute('aria-label',on?'お気に入りから外す':'お気に入りに追加');updFab();if(!$('v-favs').hidden&&!on)renderFavs();}
+function favTap(m){const on=toggleFav(m.dataset.fk);favPublishSoon();m.classList.toggle('on',on);m.setAttribute('aria-pressed',on);m.textContent=on?'♥':'♡';m.setAttribute('aria-label',on?'お気に入りから外す':'お気に入りに追加');updFab();if(!$('v-favs').hidden&&!on)renderFavs();}
 document.addEventListener('keydown',e=>{const m=e.target.closest&&e.target.closest('.favmark');if(m&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();favTap(m);}},true);
-document.body.addEventListener('click',e=>{const fm=e.target.closest('.favmark');if(fm){e.preventDefault();favTap(fm);return;}const cf=e.target.closest('.cfav');if(cf){const on=toggleFav(cf.dataset.fk);cf.setAttribute('aria-pressed',on);cf.textContent=on?'♥':'♡';cf.setAttribute('aria-label',on?'お気に入りから外す':'お気に入りに追加');updFab();if(!$('v-favs').hidden&&!on)renderFavs();return;}
+document.body.addEventListener('click',e=>{const fm=e.target.closest('.favmark');if(fm){e.preventDefault();favTap(fm);return;}const cf=e.target.closest('.cfav');if(cf){const on=toggleFav(cf.dataset.fk);favPublishSoon();cf.setAttribute('aria-pressed',on);cf.textContent=on?'♥':'♡';cf.setAttribute('aria-label',on?'お気に入りから外す':'お気に入りに追加');updFab();if(!$('v-favs').hidden&&!on)renderFavs();return;}
  const h=e.target.closest('.hit');if(h){cur=ISSUES.find(x=>x.id===h.dataset.iss);openA(h.dataset.id);return;}const b=e.target.closest('.top,.tile');if(b){openA(b.dataset.id);return;}
  const c=e.target.closest('#chips .chip');if(c){filt=c.dataset.f;document.querySelectorAll('#chips .chip').forEach(x=>x.setAttribute('aria-pressed',x===c));renderGrid();return;}
  const d=e.target.closest('#cchips .chip');if(d){cfilt=d.dataset.f;renderLibrary();}});
@@ -366,16 +366,20 @@ async function favPublish(){if(favPubBusy||!window.LabSync||!ISSUES.length)retur
  const body=favExport(),sig=JSON.stringify([body.favorites.map(f=>f.key),body.latest_issue]);
  if(sessionStorage.getItem('endo_fav_pub')===sig)return;favPubBusy=true;
  try{const r=await fetch('https://api.github.com/gists/'+c.gist,{method:'PATCH',cache:'no-store',headers:{'Authorization':'Bearer '+c.token,'Accept':'application/vnd.github+json','Content-Type':'application/json'},body:JSON.stringify({files:{[MUSE_FILE]:{content:JSON.stringify({...body,updated:new Date().toISOString()},null,1)}}})});
-  if(r.ok){const g=await r.json();sessionStorage.setItem('endo_fav_pub',sig);if(g.owner&&g.owner.login)localStorage.setItem('endo_muse_url','https://gist.githubusercontent.com/'+g.owner.login+'/'+c.gist+'/raw/'+MUSE_FILE);museRender();}}
- catch(e){}finally{favPubBusy=false;}}
-function museRender(){const el=$('muse');if(!el)return;const u=localStorage.getItem('endo_muse_url');
- if(!u){el.innerHTML='';return;}
- el.innerHTML=`<details><summary>Muse（ほかのAI）にお気に入りを渡す</summary><p>このURLをMuseに渡すと、ここで♥を付けた記事の一覧を読めます（トークン不要・読むだけ）。♥を付け外しすると数分で反映されます。</p><input id="museurl" readonly value="${esc(u)}"><button id="musecp" type="button">URLをコピー</button></details>`;
+  if(r.ok){const g=await r.json();sessionStorage.setItem('endo_fav_pub',sig);sessionStorage.removeItem('endo_fav_err');localStorage.setItem('endo_fav_pub_at',String(Date.now()));if(g.owner&&g.owner.login)localStorage.setItem('endo_muse_url','https://gist.githubusercontent.com/'+g.owner.login+'/'+c.gist+'/raw/'+MUSE_FILE);}
+  else sessionStorage.setItem('endo_fav_err','書き出しに失敗（'+r.status+'）');}
+ catch(e){sessionStorage.setItem('endo_fav_err','書き出しに失敗（通信）');}finally{favPubBusy=false;museRender();}}
+let favPubT=0;function favPublishSoon(){clearTimeout(favPubT);favPubT=setTimeout(favPublish,1500);}
+function museRender(){const el=$('muse');if(!el||!window.LabSync)return;const c=LabSync.cfg();
+ const u=localStorage.getItem('endo_muse_url')||(c&&c.gist?'https://gist.githubusercontent.com/20qolufiofleity14-lab/'+c.gist+'/raw/'+MUSE_FILE:'');
+ if(!u){el.innerHTML='';return;}const er=sessionStorage.getItem('endo_fav_err'),at=+localStorage.getItem('endo_fav_pub_at')||0;
+ el.innerHTML=`<details><summary>Muse（ほかのAI）にお気に入りを渡す</summary><p>このURLをMuseに渡すと、ここで♥を付けた記事の一覧を読めます（トークン不要・読むだけ）。♥を付け外しすると数分で反映されます。</p><p>${er?'⚠ '+esc(er):at?'最後に書き出し '+new Date(at).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'まだ書き出していません'}　<button id="musenow" type="button">今すぐ書き出す</button></p><input id="museurl" readonly value="${esc(u)}"><button id="musecp" type="button">URLをコピー</button></details>`;
+ $('musenow').onclick=e=>{sessionStorage.removeItem('endo_fav_pub');e.target.textContent='書き出しています…';favPublish();};
  $('musecp').onclick=async e=>{try{await navigator.clipboard.writeText(u);e.target.textContent='コピーしました';}catch(_){$('museurl').select();e.target.textContent='選んだので長押しでコピー';}};}
 window.addEventListener('load',()=>{if(window.LabSync){LabSync.onStatus=r=>{syRender();if(r&&r!=='error')favPublish();};syRender();}museRender();});
 
 Promise.all([fetch('data/issues.json').then(r=>r.json()),fetch('data/classics.json').then(r=>r.ok?r.json():[]).catch(()=>[])])
- .then(([i,c])=>{ISSUES=i.sort((a,b)=>b.id.localeCompare(a.id));CLASSICS=c;route();syRender();})
+ .then(([i,c])=>{ISSUES=i.sort((a,b)=>b.id.localeCompare(a.id));CLASSICS=c;route();syRender();museRender();favPublishSoon();})
  .catch(()=>{$('v-issue').innerHTML='<p>データを読み込めませんでした。ページを再読み込みしてください。</p>';});
 </script>
 <script src="/Academylab/s.js"></script>
