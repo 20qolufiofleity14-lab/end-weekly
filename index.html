@@ -346,49 +346,20 @@ $('q').addEventListener('input',doSearch);
 $('fab').addEventListener('click',goUnread);
 try{const h=localStorage.getItem('hub_home_url');if(h&&/^https:\/\/20qolufiofleity14-lab\.github\.io\//.test(h))$('nav-home').href=h;}catch(e){}
 window.addEventListener('hashchange',()=>{closeS();route();scrollTo(0,0);});
-/* ---- PC⇔スマホ同期（アカデミーの自動同期と同じ保管場所に、既読・お気に入りだけをそろえる） ---- */
-const SY={K:'endo_news_v1',CFG:'sync_cfg',META:'sync_meta_endo',FILE:'academy-sync.json',busy:false};
-function syCfg(){let c=null;try{c=JSON.parse(localStorage.getItem(SY.CFG)||'null');}catch(e){}if(c&&c.until&&Date.now()>c.until){localStorage.removeItem(SY.CFG);return null;}return c;}
-function syMeta(){try{return JSON.parse(localStorage.getItem(SY.META)||'{}');}catch(e){return {};}}
-function syHash(v){if(v==null)return '';let h=5381;for(let i=0;i<v.length;i++)h=((h<<5)+h+v.charCodeAt(i))|0;return (h>>>0)+':'+v.length;}
-function syMerge(a,b){if(Array.isArray(a)&&Array.isArray(b)){const o=[...a],s=new Set(a.map(x=>JSON.stringify(x)));b.forEach(x=>{const j=JSON.stringify(x);if(!s.has(j)){s.add(j);o.push(x);}});return o;}
- if(a&&b&&typeof a==='object'&&typeof b==='object'){const o=Object.assign({},a);for(const k in b)o[k]=k in a?syMerge(a[k],b[k]):b[k];return o;}
- if(typeof a==='number'&&typeof b==='number')return Math.max(a,b);return b;}
-async function syApi(p,o={}){const c=syCfg();const r=await fetch('https://api.github.com'+p,{...o,cache:'no-store',headers:{'Authorization':'Bearer '+c.token,'Accept':'application/vnd.github+json',...(o.body?{'Content-Type':'application/json'}:{})}});
- if(r.status===401)throw new Error('トークンが無効です（期限切れ・打ち間違い）');if(!r.ok)throw new Error('GitHubとの通信に失敗しました（'+r.status+'）');return r.json();}
-async function syFindGist(){for(let p=1;p<=5;p++){const l=await syApi('/gists?per_page=100&page='+p);if(!l.length)break;const h=l.find(g=>g.files&&g.files[SY.FILE]);if(h)return h.id;}return null;}
-/* 戻り値 true＝ほかの端末の既読・お気に入りを取り込んだ */
-async function syNow(){const c=syCfg();if(!c||!c.token||SY.busy)return false;SY.busy=true;
- try{if(!c.gist){const g=await syFindGist();if(!g)throw new Error('まだアカデミーで同期を始めていません（先にアカデミーの設定でつないでください）');c.gist=g;localStorage.setItem(SY.CFG,JSON.stringify(c));}
-  const g=await syApi('/gists/'+c.gist);const f=g.files&&g.files[SY.FILE];let txt=f?f.content:'{}';if(f&&f.truncated)txt=await (await fetch(f.raw_url,{cache:'no-store'})).text();
-  let cloud={};try{cloud=JSON.parse(txt)||{};}catch(e){}const data=cloud.data||{};
-  const m=syMeta(),base=m.h||'',lv=localStorage.getItem(SY.K),cv=data[SY.K];
-  const cloudChanged=!!cloud.rev&&cloud.rev!==m.rev;
-  const lc=lv!=null&&syHash(lv)!==base, cc=cloudChanged&&cv!=null&&syHash(cv)!==base;
-  let got=false,push=lc&&(cv==null||syHash(lv)!==syHash(cv));
-  if(cc&&!lc){if(lv!==cv){localStorage.setItem(SY.K,cv);got=true;}push=false;}
-  else if(cc&&lc&&syHash(lv)!==syHash(cv)){let v=lv;try{v=JSON.stringify(syMerge(JSON.parse(cv),JSON.parse(lv)));}catch(e){}if(v!==lv){localStorage.setItem(SY.K,v);got=true;}push=true;}
-  const fin=localStorage.getItem(SY.K);let rev=cloud.rev||'';
-  if(push&&cloud.rev){/* アカデミーが置いた他アプリの記録はそのまま、ENDOの分だけ差し替える */
-   data[SY.K]=fin;rev=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-   await syApi('/gists/'+c.gist,{method:'PATCH',body:JSON.stringify({files:{[SY.FILE]:{content:JSON.stringify({...cloud,rev,at:Date.now(),dev:(c.dev||'')+'(ENDO)',data})}}})});}
-  localStorage.setItem(SY.META,JSON.stringify({rev,h:syHash(fin),at:Date.now()}));return got;
- }catch(e){const m=syMeta();m.err=e.message||String(e);localStorage.setItem(SY.META,JSON.stringify(m));return false;}finally{SY.busy=false;}}
-async function syAuto(){if(await syNow()&&ISSUES.length){updFab();route();}syRender();}
-function syRender(){const el=$('sync');if(!el)return;const c=syCfg(),m=syMeta();
- if(c&&c.gist&&!(m.err&&/トークン/.test(m.err))){el.innerHTML=`<p>PC・スマホの既読とお気に入り：自動でそろえています${m.err?'（⚠ '+esc(m.err)+'）':m.at?'（最後に同期 '+new Date(m.at).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+'）':''}</p>`;return;}
- el.innerHTML=`<details${m.err?' open':''}><summary>PC・スマホで既読とお気に入りをそろえる</summary>
-  <p>アカデミーから開いている場合は、アカデミーの設定で「自動同期」をオンにすれば自動でそろいます。ENDOだけを単独で開いている場合は、アカデミーで使っているのと同じトークンをここに貼ってください。</p>
+/* ---- PC⇔スマホ同期：同じサイトの全アプリ共通の仕組み（/Academylab/s.js）で、全部の記録をそろえる ---- */
+function syRender(){const el=$('sync');if(!el||!window.LabSync)return;const c=LabSync.cfg(),m=LabSync.meta();
+ if(c&&c.gist&&!(m.err&&/トークン/.test(m.err))){el.innerHTML=`<p>PC・スマホの記録：自動でそろえています${m.err?'（⚠ '+esc(m.err)+'）':m.at?'（最後に同期 '+new Date(m.at).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+'）':''}</p>`;return;}
+ el.innerHTML=`<details${m.err?' open':''}><summary>PC・スマホで記録をそろえる</summary>
+  <p>アカデミーで使っているのと同じトークン（ghp_…）を貼ると、この端末でも既読・お気に入りやほかのアプリの記録が自動でそろいます。</p>
   ${m.err?`<p class="syerr">⚠ ${esc(m.err)}</p>`:''}<input id="sytok" placeholder="ghp_…" autocomplete="off"><button id="syon" type="button">そろえる</button></details>`;
- $('syon').onclick=async()=>{const t=$('sytok').value.trim();if(!t)return;const o=syCfg()||{};localStorage.setItem(SY.CFG,JSON.stringify({token:t,dev:/iPhone|iPad|Android/i.test(navigator.userAgent)?'スマホ/タブレット':'PC',until:o.until||0}));
-  localStorage.setItem(SY.META,JSON.stringify({rev:'',h:''}));$('syon').textContent='つないでいます…';await syAuto();
-  const m2=syMeta();if(m2.err){localStorage.removeItem(SY.CFG);syRender();}};}
-syAuto();setInterval(()=>{if(!document.hidden)syNow();},60000);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)syNow();else syAuto();});
+ $('syon').onclick=async()=>{const t=$('sytok').value.trim();if(!t)return;$('syon').textContent='つないでいます…';
+  try{await LabSync.setup(t,0);}catch(e){const mm=LabSync.meta();mm.err=e.message;localStorage.setItem('sync_meta',JSON.stringify(mm));}syRender();};}
+window.addEventListener('load',()=>{if(window.LabSync){LabSync.onStatus=syRender;syRender();}});
 
 Promise.all([fetch('data/issues.json').then(r=>r.json()),fetch('data/classics.json').then(r=>r.ok?r.json():[]).catch(()=>[])])
  .then(([i,c])=>{ISSUES=i.sort((a,b)=>b.id.localeCompare(a.id));CLASSICS=c;route();syRender();})
  .catch(()=>{$('v-issue').innerHTML='<p>データを読み込めませんでした。ページを再読み込みしてください。</p>';});
 </script>
+<script src="/Academylab/s.js"></script>
 </body>
 </html>
