@@ -311,7 +311,7 @@ function route(){setTimeout(updFab,0);
   if(I===ISSUES[0])$('nav-latest').setAttribute('aria-current','page');
   $('v-issue').hidden=false;filt='all';renderIssue(I);
 }
-function openA(id){const a=cur.articles.find(x=>x.id===id);if(!a)return;logRead(a.id);const k=cat(a.cat).k;$('panel').style.setProperty('--k',k);
+function openA(id){const a=cur.articles.find(x=>x.id===id);if(!a)return;logRead(a.id);favPublishSoon();const k=cat(a.cat).k;$('panel').style.setProperty('--k',k);
  $('panel').innerHTML=`<button class="close" id="cl" aria-label="記事を閉じる">✕ 閉じる</button><div class="art" style="--k:${k}">${motif(a.cat,11)}<span class="cat">${cat(a.cat).n}</span></div>
  <div class="in"><div class="badges">${badges(a,k)}<span class="badge ghost">重要度 ${stars(a.score)}</span></div>
  <h3 id="sh-title">${esc(a.head)}</h3><p class="en">${esc(a.title)}</p>
@@ -360,10 +360,12 @@ const MUSE_FILE='endo-favorites.json';
 function favExport(){const F=favList(),out=[];
  F.forEach(k=>{const x=artOf(k);if(x){const[I,a]=x;out.push({type:'article',key:k,issue:I.issue,issue_id:I.id,category:cat(a.cat).n,journal:a.journal,head:a.head,title:a.title,oneline:a.oneline,lead:a.lead,points:(a.points||[]).map(p=>p[0]+'：'+p[1]),clinic:a.clinic,limit:a.limit,pmid:a.pmid||'',doi:a.doi||'',url:a.url||(a.pmid?'https://pubmed.ncbi.nlm.nih.gov/'+a.pmid+'/':''),site:'https://20qolufiofleity14-lab.github.io/end-weekly/#issue-'+I.id});return;}
   const c=clOf(k);if(c)out.push({type:'classic',key:k,category:cat(c.cat).n,journal:c.journal+' '+c.year,head:c.head,title:c.title,why:c.why,point:c.point,now:c.now,pmid:c.pmid,doi:c.doi||'',url:'https://pubmed.ncbi.nlm.nih.gov/'+c.pmid+'/',site:'https://20qolufiofleity14-lab.github.io/end-weekly/#classics'});});
- const L=ISSUES[0];return {app:'週刊ENDO通信',note:'Mdさんが週刊ENDO通信で♥を付けた記事（新しく付けた順）。サイトで外すとここからも消える。',count:out.length,favorites:out,latest_issue:L?{issue:L.issue,date:L.date,unread:unreadIn(L).length,total:L.articles.length}:null};}
+ const rd={};try{const lg=JSON.parse(localStorage.getItem('endo_news_v1')||'{}').log||{};Object.keys(lg).forEach(d=>{const[y,m,dd]=d.split('-');const iso=y+'-'+String(m).padStart(2,'0')+'-'+String(dd).padStart(2,'0');(lg[d]||[]).forEach(k=>{if(!rd[k]||iso<rd[k])rd[k]=iso;});});}catch(e){}
+ const issues=ISSUES.map(I=>{const A=I.articles.map(a=>{const k=I.id+':'+a.id;return {head:a.head,category:cat(a.cat).n,journal:a.journal,pmid:a.pmid||'',read:!!rd[k],read_on:rd[k]||null,fav:F.includes(k)};});const n=A.filter(a=>a.read).length;return {issue:I.issue,issue_id:I.id,date:I.date,read:n,total:A.length,unread:A.length-n,all_read:n===A.length,articles:A};});
+ const L=issues[0];return {app:'週刊ENDO通信',note:'favorites＝Mdさんが♥を付けた記事（新しく付けた順、サイトで外すと消える）。issues＝全号の記事ごとの既読状況（read_on＝初めて開いた日）。週の目標は最新号を全部読むこと。',count:out.length,favorites:out,unread_total:issues.reduce((n,i)=>n+i.unread,0),latest_issue:L?{issue:L.issue,date:L.date,unread:L.unread,total:L.total,all_read:L.all_read}:null,issues};}
 let favPubBusy=false;
 async function favPublish(){if(favPubBusy||!window.LabSync||!ISSUES.length)return;const c=LabSync.cfg();if(!c||!c.token||!c.gist)return;
- const body=favExport(),sig=JSON.stringify([body.favorites.map(f=>f.key),body.latest_issue]);
+ const body=favExport(),sig=JSON.stringify([body.favorites.map(f=>f.key),body.issues.map(i=>i.articles.map(a=>a.read_on))]);
  if(sessionStorage.getItem('endo_fav_pub')===sig)return;favPubBusy=true;
  try{const r=await fetch('https://api.github.com/gists/'+c.gist,{method:'PATCH',cache:'no-store',headers:{'Authorization':'Bearer '+c.token,'Accept':'application/vnd.github+json','Content-Type':'application/json'},body:JSON.stringify({files:{[MUSE_FILE]:{content:JSON.stringify({...body,updated:new Date().toISOString()},null,1)}}})});
   if(r.ok){const g=await r.json();sessionStorage.setItem('endo_fav_pub',sig);sessionStorage.removeItem('endo_fav_err');localStorage.setItem('endo_fav_pub_at',String(Date.now()));if(g.owner&&g.owner.login)localStorage.setItem('endo_muse_url','https://gist.githubusercontent.com/'+g.owner.login+'/'+c.gist+'/raw/'+MUSE_FILE);}
@@ -373,7 +375,7 @@ let favPubT=0;function favPublishSoon(){clearTimeout(favPubT);favPubT=setTimeout
 function museRender(){const el=$('muse');if(!el||!window.LabSync)return;const c=LabSync.cfg();
  const u=localStorage.getItem('endo_muse_url')||(c&&c.gist?'https://gist.githubusercontent.com/20qolufiofleity14-lab/'+c.gist+'/raw/'+MUSE_FILE:'');
  if(!u){el.innerHTML='';return;}const er=sessionStorage.getItem('endo_fav_err'),at=+localStorage.getItem('endo_fav_pub_at')||0;
- el.innerHTML=`<details><summary>Muse（ほかのAI）にお気に入りを渡す</summary><p>このURLをMuseに渡すと、ここで♥を付けた記事の一覧を読めます（トークン不要・読むだけ）。♥を付け外しすると数分で反映されます。</p><p>${er?'⚠ '+esc(er):at?'最後に書き出し '+new Date(at).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'まだ書き出していません'}　<button id="musenow" type="button">今すぐ書き出す</button></p><input id="museurl" readonly value="${esc(u)}"><button id="musecp" type="button">URLをコピー</button></details>`;
+ el.innerHTML=`<details><summary>Muse（ほかのAI）にお気に入りを渡す</summary><p>このURLをMuseに渡すと、♥を付けた記事の一覧と、全部の号の既読・未読を読めます（トークン不要・読むだけ）。♥や既読は数分で反映されます。</p><p>${er?'⚠ '+esc(er):at?'最後に書き出し '+new Date(at).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'まだ書き出していません'}　<button id="musenow" type="button">今すぐ書き出す</button></p><input id="museurl" readonly value="${esc(u)}"><button id="musecp" type="button">URLをコピー</button></details>`;
  $('musenow').onclick=e=>{sessionStorage.removeItem('endo_fav_pub');e.target.textContent='書き出しています…';favPublish();};
  $('musecp').onclick=async e=>{try{await navigator.clipboard.writeText(u);e.target.textContent='コピーしました';}catch(_){$('museurl').select();e.target.textContent='選んだので長押しでコピー';}};}
 window.addEventListener('load',()=>{if(window.LabSync){LabSync.onStatus=r=>{syRender();if(r&&r!=='error')favPublish();};syRender();}museRender();});
