@@ -197,6 +197,7 @@ h2.sec::before{content:"";width:10px;height:22px;background:var(--accent);displa
   <h2 class="sec">お気に入り</h2>
   <div class="list" id="favlist"></div>
   <div class="sync" id="sync"></div>
+  <div class="sync" id="muse"></div>
  </section>
  <section class="view" id="v-classics" hidden>
   <h2 class="sec">必読ライブラリ（雑誌別）</h2>
@@ -354,7 +355,24 @@ function syRender(){const el=$('sync');if(!el||!window.LabSync)return;const c=La
   ${m.err?`<p class="syerr">⚠ ${esc(m.err)}</p>`:''}<input id="sytok" placeholder="ghp_…" autocomplete="off"><button id="syon" type="button">そろえる</button></details>`;
  $('syon').onclick=async()=>{const t=$('sytok').value.trim();if(!t)return;$('syon').textContent='つないでいます…';
   try{await LabSync.setup(t,0);}catch(e){const mm=LabSync.meta();mm.err=e.message;localStorage.setItem('sync_meta',JSON.stringify(mm));}syRender();};}
-window.addEventListener('load',()=>{if(window.LabSync){LabSync.onStatus=syRender;syRender();}});
+/* ---- Muse など外のAI向け：お気に入りだけを同じ非公開Gistの endo-favorites.json に書き出す（トークンなしのraw URLで読める） ---- */
+const MUSE_FILE='endo-favorites.json';
+function favExport(){const F=favList(),out=[];
+ F.forEach(k=>{const x=artOf(k);if(x){const[I,a]=x;out.push({type:'article',key:k,issue:I.issue,issue_id:I.id,category:cat(a.cat).n,journal:a.journal,head:a.head,title:a.title,oneline:a.oneline,lead:a.lead,points:(a.points||[]).map(p=>p[0]+'：'+p[1]),clinic:a.clinic,limit:a.limit,pmid:a.pmid||'',doi:a.doi||'',url:a.url||(a.pmid?'https://pubmed.ncbi.nlm.nih.gov/'+a.pmid+'/':''),site:'https://20qolufiofleity14-lab.github.io/end-weekly/#issue-'+I.id});return;}
+  const c=clOf(k);if(c)out.push({type:'classic',key:k,category:cat(c.cat).n,journal:c.journal+' '+c.year,head:c.head,title:c.title,why:c.why,point:c.point,now:c.now,pmid:c.pmid,doi:c.doi||'',url:'https://pubmed.ncbi.nlm.nih.gov/'+c.pmid+'/',site:'https://20qolufiofleity14-lab.github.io/end-weekly/#classics'});});
+ const L=ISSUES[0];return {app:'週刊ENDO通信',note:'Mdさんが週刊ENDO通信で♥を付けた記事（新しく付けた順）。サイトで外すとここからも消える。',count:out.length,favorites:out,latest_issue:L?{issue:L.issue,date:L.date,unread:unreadIn(L).length,total:L.articles.length}:null};}
+let favPubBusy=false;
+async function favPublish(){if(favPubBusy||!window.LabSync||!ISSUES.length)return;const c=LabSync.cfg();if(!c||!c.token||!c.gist)return;
+ const body=favExport(),sig=JSON.stringify([body.favorites.map(f=>f.key),body.latest_issue]);
+ if(sessionStorage.getItem('endo_fav_pub')===sig)return;favPubBusy=true;
+ try{const r=await fetch('https://api.github.com/gists/'+c.gist,{method:'PATCH',cache:'no-store',headers:{'Authorization':'Bearer '+c.token,'Accept':'application/vnd.github+json','Content-Type':'application/json'},body:JSON.stringify({files:{[MUSE_FILE]:{content:JSON.stringify({...body,updated:new Date().toISOString()},null,1)}}})});
+  if(r.ok){const g=await r.json();sessionStorage.setItem('endo_fav_pub',sig);if(g.owner&&g.owner.login)localStorage.setItem('endo_muse_url','https://gist.githubusercontent.com/'+g.owner.login+'/'+c.gist+'/raw/'+MUSE_FILE);museRender();}}
+ catch(e){}finally{favPubBusy=false;}}
+function museRender(){const el=$('muse');if(!el)return;const u=localStorage.getItem('endo_muse_url');
+ if(!u){el.innerHTML='';return;}
+ el.innerHTML=`<details><summary>Muse（ほかのAI）にお気に入りを渡す</summary><p>このURLをMuseに渡すと、ここで♥を付けた記事の一覧を読めます（トークン不要・読むだけ）。♥を付け外しすると数分で反映されます。</p><input id="museurl" readonly value="${esc(u)}"><button id="musecp" type="button">URLをコピー</button></details>`;
+ $('musecp').onclick=async e=>{try{await navigator.clipboard.writeText(u);e.target.textContent='コピーしました';}catch(_){$('museurl').select();e.target.textContent='選んだので長押しでコピー';}};}
+window.addEventListener('load',()=>{if(window.LabSync){LabSync.onStatus=r=>{syRender();if(r&&r!=='error')favPublish();};syRender();}museRender();});
 
 Promise.all([fetch('data/issues.json').then(r=>r.json()),fetch('data/classics.json').then(r=>r.ok?r.json():[]).catch(()=>[])])
  .then(([i,c])=>{ISSUES=i.sort((a,b)=>b.id.localeCompare(a.id));CLASSICS=c;route();syRender();})
